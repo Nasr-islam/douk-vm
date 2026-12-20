@@ -1,0 +1,42 @@
+name: Windows RDP via Tailscale
+
+on:
+  workflow_dispatch:
+    inputs:
+      duree_minutes:
+        description: 'Durée de maintien de la VM (max 350 min)'
+        required: true
+        default: '60'
+
+jobs:
+  rdp-session:
+    runs-on: windows-latest
+    timeout-minutes: 360
+
+    steps:
+      - name: Configurer l'utilisateur Windows et activer RDP
+        run: |
+          net user runneradmin "${{ secrets.RDP_PASSWORD }}"
+          Set-ItemProperty -Path 'HKLM:\System\CurrentControlSet\Control\Terminal Server' -name "fDenyTSConnections" -value 0
+          Enable-NetFirewallRule -DisplayGroup "Remote Desktop"
+
+      - name: Installer et connecter Tailscale
+        uses: tailscale/github-action@v2
+        with:
+          oauth-client-id: ""
+          authkey: ${{ secrets.TS_AUTHKEY }}
+          args: --hostname=github-rdp-vm
+
+      - name: Afficher les infos de connexion
+        run: |
+          $ip = tailscale ip -4
+          echo "=========================================="
+          echo "Adresse IP Tailscale : $ip"
+          echo "Utilisateur : runneradmin"
+          echo "Mot de passe : (Votre secret RDP_PASSWORD)"
+          echo "=========================================="
+
+      - name: Maintenir la session active
+        run: |
+          $seconds = [int]"${{ github.event.inputs.duree_minutes }}" * 60
+          Start-Sleep -Seconds $seconds
